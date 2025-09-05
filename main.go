@@ -1,0 +1,52 @@
+package main
+
+import (
+	"database/sql"
+	"log"
+	"net/http"
+	"os"
+	"sync/atomic"
+
+	"github.com/joho/godotenv"
+	_ "github.com/lib/pq"
+	"github.com/prateekkhenedcodes/chirpy_2/internal/database"
+)
+
+type apiConfig struct {
+	fileserverHits atomic.Int32
+	dbQ            *database.Queries
+}
+
+func main() {
+	const filepathRoot = "."
+	const port = "8080"
+
+	godotenv.Load()
+	dbURL := os.Getenv("DB_URL")
+
+	db, err := sql.Open("postgres", dbURL)
+	if err != nil {
+		log.Println(err)
+	}
+
+	apicfg := &apiConfig{}
+
+	apicfg.dbQ = database.New(db)
+
+	mux := http.NewServeMux()
+	fsHandle := apicfg.middlewareMetricsInc(http.StripPrefix("/app", http.FileServer(http.Dir(filepathRoot))))
+	mux.Handle("/app/", fsHandle)
+
+	mux.HandleFunc("GET /api/healthz", ReadinessHandler)
+	mux.HandleFunc("GET /admin/metrics", apicfg.CountHandler)
+	mux.HandleFunc("POST /admin/reset", apicfg.Reset)
+	mux.HandleFunc("POST /api/validate_chirp", handlerChirpsValidate)
+
+	srv := http.Server{
+		Handler: mux,
+		Addr:    ":" + port,
+	}
+
+	log.Printf("Serving files from %s on port: %s\n", filepathRoot, port)
+	log.Fatal(srv.ListenAndServe())
+}
