@@ -11,7 +11,7 @@ func (cfg *apiConfig) Reset(w http.ResponseWriter, r *http.Request) {
 		respondWithError(w, 403, "Forbidden", errors.New("Forbidden"))
 	}
 
-	cfg.dbQ.DeleteUsers(r.Context())
+	cfg.dbQ.Reset(r.Context())
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
 	cfg.fileserverHits.Store(0)
