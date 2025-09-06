@@ -15,6 +15,7 @@ import (
 type apiConfig struct {
 	fileserverHits atomic.Int32
 	dbQ            *database.Queries
+	platform       string
 }
 
 func main() {
@@ -32,6 +33,7 @@ func main() {
 	apicfg := &apiConfig{}
 
 	apicfg.dbQ = database.New(db)
+	apicfg.platform = os.Getenv("PLATFORM")
 
 	mux := http.NewServeMux()
 	fsHandle := apicfg.middlewareMetricsInc(http.StripPrefix("/app", http.FileServer(http.Dir(filepathRoot))))
@@ -41,6 +43,7 @@ func main() {
 	mux.HandleFunc("GET /admin/metrics", apicfg.CountHandler)
 	mux.HandleFunc("POST /admin/reset", apicfg.Reset)
 	mux.HandleFunc("POST /api/validate_chirp", handlerChirpsValidate)
+	mux.HandleFunc("POST /api/users", apicfg.handlerUsersCreate)
 
 	srv := http.Server{
 		Handler: mux,
