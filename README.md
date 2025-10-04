@@ -1,6 +1,6 @@
-# Chirpy
+# Chirpy 🐦
 
-A Go-based web server that provides a simple social media platform for posting short messages called "chirps". Built as an HTTP REST API with PostgreSQL database integration and static file serving capabilities.
+A lightweight Go-based social media platform for posting short messages called "chirps". Built as a REST API with PostgreSQL database integration, featuring user management, content validation, and static file serving with metrics tracking.
 
 ## Features
 
@@ -31,14 +31,23 @@ A Go-based web server that provides a simple social media platform for posting s
 
 2. **Environment configuration**
    ```bash
-   # Create .env file
-   echo "DB_URL=postgres://username:password@localhost:5432/chirpy?sslmode=disable" > .env
+   # Create .env file with your database credentials
+   cat > .env << EOF
+DB_URL=postgres://username:password@localhost:5432/chirpy?sslmode=disable
+PLATFORM=dev
+EOF
    ```
 
 3. **Database setup**
    ```bash
+   # Create database (if it doesn't exist)
+   createdb chirpy
+   
+   # Load environment variables
+   source .env
+   
    # Run migrations
-   goose -dir sql/schema postgres $DB_URL up
+   goose -dir sql/schema postgres "$DB_URL" up
    
    # Generate database code
    sqlc generate
@@ -57,31 +66,42 @@ The server will start on `http://localhost:8080`
 
 ## API Documentation
 
-### Endpoints
+### API Endpoints
 
 #### Health Check
 ```http
 GET /api/healthz
 ```
-Returns server health status.
+**Description:** Returns server health status.
 
 **Response:**
+```http
+HTTP/1.1 200 OK
+Content-Type: text/plain; charset=utf-8
+
+OK
 ```
-200 OK
-```
+
+---
 
 #### Create User
 ```http
 POST /api/users
 Content-Type: application/json
+```
 
+**Request Body:**
+```json
 {
   "email": "user@example.com"
 }
 ```
 
-**Response:**
-```json
+**Success Response:**
+```http
+HTTP/1.1 201 Created
+Content-Type: application/json
+
 {
   "id": "550e8400-e29b-41d4-a716-446655440000",
   "created_at": "2025-09-06T09:27:12.829045Z",
@@ -90,45 +110,147 @@ Content-Type: application/json
 }
 ```
 
+**Error Response:**
+```http
+HTTP/1.1 500 Internal Server Error
+Content-Type: application/json
+
+{
+  "error": "Couldn't create user"
+}
+```
+
+**Notes:**
+- Email must be unique in the database
+- UUID is automatically generated
+- Timestamps are automatically set to current time
+
+---
+
 #### Validate Chirp
 ```http
 POST /api/validate_chirp
 Content-Type: application/json
+```
 
+**Request Body:**
+```json
 {
   "body": "This is my first chirp with some kerfuffle!"
 }
 ```
 
-**Response:**
-```json
+**Success Response:**
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json
+
 {
   "cleaned_body": "This is my first chirp with some ****!"
 }
 ```
 
+**Error Responses:**
+```http
+HTTP/1.1 400 Bad Request
+Content-Type: application/json
+
+{
+  "error": "Chirp is too long"
+}
+```
+
 **Validation Rules:**
-- Maximum 140 characters
-- Profanity filtering (replaces: kerfuffle, sharbert, fornax)
+- **Maximum Length:** 140 characters
+- **Profanity Filter:** Replaces prohibited words with `****`
+  - Filtered words: `kerfuffle`, `sharbert`, `fornax`
+  - Filter is case-insensitive
+  - Only replaces complete word matches
 
-#### Admin Endpoints
+---
 
-**View Metrics**
+### Admin Endpoints
+
+#### View Metrics
 ```http
 GET /admin/metrics
 ```
-Returns HTML page showing file server hit count.
 
-**Reset Metrics**
+**Description:** Returns HTML page showing file server hit count.
+
+**Response:**
+```http
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+
+<html>
+  <body>
+    <h1>Welcome, Chirpy Admin</h1>
+    <p>Chirpy has been visited 42 times!</p>
+  </body>
+</html>
+```
+
+---
+
+#### Reset Metrics
 ```http
 POST /admin/reset
 ```
-Resets the hit counter to zero.
 
-### Static Files
-- **Path**: `/app/*`
-- **Source**: Project root directory
-- **Features**: Automatic hit counting via middleware
+**Description:** Resets the file server hit counter to zero and clears database.
+
+**Success Response (Development):**
+```http
+HTTP/1.1 200 OK
+Content-Type: text/plain; charset=utf-8
+
+Reset Successful
+```
+
+**Error Response (Production):**
+```http
+HTTP/1.1 403 Forbidden
+Content-Type: application/json
+
+{
+  "error": "Forbidden"
+}
+```
+
+**Notes:**
+- Only available when `PLATFORM=dev`
+- Resets both file server hit counter and database
+- Returns 403 Forbidden in production environments
+
+---
+
+### Static File Server
+
+#### Serve Static Files
+```http
+GET /app/*
+```
+
+**Description:** Serves static files from the project root directory with automatic hit counting.
+
+**Example:**
+```http
+GET /app/index.html
+GET /app/assets/style.css
+GET /app/images/logo.png
+```
+
+**Features:**
+- **Path Mapping:** `/app/filename` → `./filename` (project root)
+- **Hit Tracking:** Each request increments the metrics counter
+- **Middleware:** Uses `middlewareMetricsInc` for request counting
+- **Content Types:** Automatically determined by file extension
+
+**Response:**
+- Returns the requested file if it exists
+- Returns 404 if file not found
+- Includes appropriate `Content-Type` headers
 
 ## Architecture
 
@@ -176,28 +298,88 @@ sqlc generate
 
 ### Testing the API
 ```bash
-# Test user creation
+# Health check
+curl http://localhost:8080/api/healthz
+
+# Create a user
 curl -X POST http://localhost:8080/api/users \
   -H "Content-Type: application/json" \
   -d '{"email": "test@chirpy.com"}'
 
-# Test chirp validation
+# Validate chirp content
 curl -X POST http://localhost:8080/api/validate_chirp \
   -H "Content-Type: application/json" \
-  -d '{"body": "Hello chirpy world!"}'
+  -d '{"body": "This is my first chirp with some kerfuffle!"}'
 
-# Check server health
-curl http://localhost:8080/api/healthz
+# View metrics (HTML response)
+curl http://localhost:8080/admin/metrics
+
+# Reset metrics counter
+curl -X POST http://localhost:8080/admin/reset
 ```
 
-## Dependencies
+### Running Tests
+```bash
+# Run Go tests (if any exist)
+go test ./...
 
-- **Database**: `github.com/lib/pq` - PostgreSQL driver
-- **Environment**: `github.com/joho/godotenv` - Environment variable loading
-- **UUID**: `github.com/google/uuid` - UUID generation
-- **Code Generation**: `sqlc` - Type-safe SQL code generation
-- **Migrations**: `goose` - Database schema migrations
+# Run with race detection
+go run -race .
 
-## License
+# Check for common Go issues
+go vet ./...
+```
 
-This project is part of a learning exercise for building Go web applications.
+## Technology Stack
+
+### Runtime Dependencies
+- **Go**: 1.24.1+
+- **PostgreSQL**: Database backend
+- **Libraries**:
+  - `github.com/lib/pq` - PostgreSQL driver
+  - `github.com/joho/godotenv` - Environment variable loading
+  - `github.com/google/uuid` - UUID generation
+
+### Development Tools
+- **[sqlc](https://sqlc.dev/)**: Type-safe SQL code generation
+- **[goose](https://github.com/pressly/goose)**: Database schema migrations
+
+### Installation Commands
+```bash
+# Install development tools
+go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
+go install github.com/pressly/goose/v3/cmd/goose@latest
+```
+
+## Development Notes
+
+### Environment Variables
+- `DB_URL`: PostgreSQL connection string (required)
+- `PLATFORM`: Environment identifier (optional, defaults to "dev")
+
+### Database Schema
+The application uses a single `users` table:
+```sql
+CREATE TABLE users (
+    id UUID PRIMARY KEY,
+    created_at TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP NOT NULL,
+    email TEXT NOT NULL UNIQUE
+);
+```
+
+### Error Handling
+- Consistent JSON error responses
+- Proper HTTP status codes
+- 5XX errors are logged server-side
+- Client errors (4XX) include descriptive messages
+
+## Contributing
+
+This is a learning project for building Go web applications. Feel free to explore the code structure and patterns used.
+
+### Code Organization
+- Handler functions are separated by feature (users.go, metrics.go, etc.)
+- Database operations use sqlc-generated type-safe code
+- Configuration is centralized in the `apiConfig` struct
+- Middleware pattern used for cross-cutting concerns (metrics tracking)

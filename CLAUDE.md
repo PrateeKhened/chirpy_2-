@@ -26,7 +26,7 @@ Chirpy is a Go-based web server that provides a simple social media platform for
 - `GET /api/healthz`: Health check endpoint
 - `GET /admin/metrics`: HTML page showing file server hit count
 - `POST /admin/reset`: Reset metrics counter
-- `POST /api/validate_chirp`: Validate and clean chirp content (140 char limit, profanity filter)
+- `POST /api/validate_chirp`: Validate and clean chirp content (140 char limit, profanity filter: "kerfuffle", "sharbert", "fornax")
 - `POST /api/users`: Create new user with email, returns user object with UUID, timestamps
 - `/app/*`: Static file server with hit counting middleware
 
@@ -42,24 +42,49 @@ goose -dir sql/schema postgres $DB_URL up
 
 # Rollback migration
 goose -dir sql/schema postgres $DB_URL down
+
+# Create new migration
+goose -dir sql/schema create migration_name sql
+
+# Check migration status
+goose -dir sql/schema postgres $DB_URL status
+```
+
+### Testing Commands
+```bash
+# Test API endpoints with curl
+curl -X POST http://localhost:8080/api/users -H "Content-Type: application/json" -d '{"email": "test@example.com"}'
+curl -X POST http://localhost:8080/api/validate_chirp -H "Content-Type: application/json" -d '{"body": "Hello world!"}'
+curl http://localhost:8080/api/healthz
+
+# Run Go tests (if any exist)
+go test ./...
+
+# Run with race detection
+go run -race .
 ```
 
 ### Building and Running
 ```bash
+# Install dependencies
+go mod download
+
 # Build the application
 go build -o chirpy_2
 
 # Run the server (requires .env file with DB_URL)
 ./chirpy_2
 
-# Run with go run
+# Run with go run (alternative)
 go run .
 ```
 
 ### Environment Setup
 - Requires `.env` file with `DB_URL` variable for PostgreSQL connection
+- Optional `PLATFORM` environment variable (defaults to "dev")
 - Server runs on port 8080 by default
 - Uses `github.com/joho/godotenv` for environment variable loading
+- Example .env format: `DB_URL="postgres://username:password@localhost:5432/chirpy?sslmode=disable"`
 
 ## Key Patterns
 

@@ -42,8 +42,9 @@ func main() {
 	mux.HandleFunc("GET /api/healthz", ReadinessHandler)
 	mux.HandleFunc("GET /admin/metrics", apicfg.CountHandler)
 	mux.HandleFunc("POST /admin/reset", apicfg.Reset)
-	mux.HandleFunc("POST /api/validate_chirp", handlerChirpsValidate)
+	// mux.HandleFunc("POST /api/validate_chirp", handlerChirpsValidate)
 	mux.HandleFunc("POST /api/users", apicfg.handlerUsersCreate)
+	mux.HandleFunc("POST /api/chirps", apicfg.handlerChirpsCreate)
 
 	srv := http.Server{
 		Handler: mux,

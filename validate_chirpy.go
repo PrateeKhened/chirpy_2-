@@ -1,37 +1,17 @@
 package main
 
 import (
-	"encoding/json"
-	"net/http"
+	"errors"
 	"strings"
 )
 
-func handlerChirpsValidate(w http.ResponseWriter, r *http.Request) {
-	type parameters struct {
-		Body string `json:"body"`
-	}
-	type respond struct {
-		CleanBody string `json:"cleaned_body"`
-	}
-
-	decoder := json.NewDecoder(r.Body)
-	params := parameters{}
-	err := decoder.Decode(&params)
-	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, "Couldn't decode parameters", err)
-		return
-	}
-
+func handlerChirpsValidate(str string) (string, error) {
 	const maxChirpLength = 140
-	if len(params.Body) > maxChirpLength {
-		respondWithError(w, http.StatusBadRequest, "Chirp is too long", nil)
-		return
+	if len(str) > maxChirpLength {
+		return "", errors.New("lenght is more than 140 characters")
 	}
 
-	cleaned := profaneClean(params.Body)
-
-	respondWithJSON(w, http.StatusOK, respond{CleanBody: cleaned})
-
+	return profaneClean(str), nil
 }
 func profaneClean(s string) string {
 	pwords := []string{
