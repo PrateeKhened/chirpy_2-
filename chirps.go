@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/prateekkhenedcodes/chirpy_2/internal/auth"
 	"github.com/prateekkhenedcodes/chirpy_2/internal/database"
 )
 
@@ -19,8 +20,7 @@ type Chirp struct {
 
 func (cfg *apiConfig) handlerChirpsCreate(w http.ResponseWriter, r *http.Request) {
 	type parameters struct {
-		Body   string    `json:"body"`
-		UserID uuid.UUID `json:"user_id"`
+		Body string `json:"body"`
 	}
 
 	var params parameters
@@ -29,15 +29,27 @@ func (cfg *apiConfig) handlerChirpsCreate(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	cleaned, err := handlerChirpsValidate(params.Body) // returns cleaned string or error
+	cleaned, err := handlerChirpsValidate(params.Body)
 	if err != nil {
 		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
 		return
 	}
 
+	token, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		respondWithError(w, 401, "could not get the jwt token from the authorization header", err)
+		return
+	}
+
+	UserID, err := auth.ValidateJWT(token, cfg.jwtSecret)
+	if err != nil {
+		respondWithError(w, 401, "could not validate the jwt token", err)
+		return
+	}
+
 	in := database.CreateChirpParams{
 		Body:   cleaned,
-		UserID: params.UserID,
+		UserID: UserID,
 	}
 	dbChirp, err := cfg.dbQ.CreateChirp(r.Context(), in)
 	if err != nil {

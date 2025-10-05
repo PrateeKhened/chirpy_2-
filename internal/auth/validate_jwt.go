@@ -13,7 +13,7 @@ func ValidateJWT(tokenString, tokenSecret string) (uuid.UUID, error) {
 		return []byte(tokenSecret), nil
 	})
 	if err != nil {
-		return uuid.Nil, errors.New("could not get the token")
+		return uuid.Nil, err
 	}
 	if !token.Valid {
 		return uuid.Nil, errors.New("could not valid the token")

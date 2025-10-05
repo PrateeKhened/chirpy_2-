@@ -3,14 +3,16 @@ package main
 import (
 	"encoding/json"
 	"net/http"
+	"time"
 
 	"github.com/prateekkhenedcodes/chirpy_2/internal/auth"
 )
 
 func (cfg *apiConfig) login(w http.ResponseWriter, r *http.Request) {
 	type parameters struct {
-		Email    string `json:"email"`
-		Password string `json:"password"`
+		Email            string `json:"email"`
+		Password         string `json:"password"`
+		ExpiresInSeconds *int   `json:"expires_in_seconds"`
 	}
 
 	params := parameters{}
@@ -35,10 +37,26 @@ func (cfg *apiConfig) login(w http.ResponseWriter, r *http.Request) {
 		respondWithError(w, 401, "the password and hash does not match", err)
 		return
 	}
+	var expireTime int
+	if params.ExpiresInSeconds == nil {
+		expireTime = 3600
+	} else if *params.ExpiresInSeconds > 3600 {
+		expireTime = 3600
+	} else {
+		expireTime = *params.ExpiresInSeconds
+	}
+
+	token, err := auth.MakeJWT(dbUser.ID, cfg.jwtSecret, time.Duration(expireTime)*time.Second)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "could not create a JWT token", err)
+		return
+	}
+
 	respondWithJSON(w, 200, User{
 		ID:        dbUser.ID,
 		CreatedAt: dbUser.CreatedAt,
 		UpdatedAt: dbUser.UpdatedAt,
 		Email:     dbUser.Email,
+		Token:     token,
 	})
 }
