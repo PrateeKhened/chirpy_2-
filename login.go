@@ -6,13 +6,13 @@ import (
 	"time"
 
 	"github.com/prateekkhenedcodes/chirpy_2/internal/auth"
+	"github.com/prateekkhenedcodes/chirpy_2/internal/database"
 )
 
 func (cfg *apiConfig) login(w http.ResponseWriter, r *http.Request) {
 	type parameters struct {
-		Email            string `json:"email"`
-		Password         string `json:"password"`
-		ExpiresInSeconds *int   `json:"expires_in_seconds"`
+		Email    string `json:"email"`
+		Password string `json:"password"`
 	}
 
 	params := parameters{}
@@ -37,26 +37,34 @@ func (cfg *apiConfig) login(w http.ResponseWriter, r *http.Request) {
 		respondWithError(w, 401, "the password and hash does not match", err)
 		return
 	}
-	var expireTime int
-	if params.ExpiresInSeconds == nil {
-		expireTime = 3600
-	} else if *params.ExpiresInSeconds > 3600 {
-		expireTime = 3600
-	} else {
-		expireTime = *params.ExpiresInSeconds
-	}
 
-	token, err := auth.MakeJWT(dbUser.ID, cfg.jwtSecret, time.Duration(expireTime)*time.Second)
+	token, err := auth.MakeJWT(dbUser.ID, cfg.jwtSecret, time.Duration(time.Hour.Seconds()))
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "could not create a JWT token", err)
 		return
 	}
 
+	refreshToken, err := auth.MakeRefreshToken()
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "could not create a refresh token", err)
+		return
+	}
+
+	dbRefreshToken, err := cfg.dbQ.CreateRefreshToken(r.Context(), database.CreateRefreshTokenParams{
+		Token:  refreshToken,
+		UserID: dbUser.ID,
+	})
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "could not get the refresh token from the database", err)
+		return
+	}
+
 	respondWithJSON(w, 200, User{
-		ID:        dbUser.ID,
-		CreatedAt: dbUser.CreatedAt,
-		UpdatedAt: dbUser.UpdatedAt,
-		Email:     dbUser.Email,
-		Token:     token,
+		ID:           dbUser.ID,
+		CreatedAt:    dbUser.CreatedAt,
+		UpdatedAt:    dbUser.UpdatedAt,
+		Email:        dbUser.Email,
+		Token:        token,
+		RefreshToken: dbRefreshToken.Token,
 	})
 }
