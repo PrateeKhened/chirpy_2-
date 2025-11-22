@@ -10,3 +10,11 @@ WHERE id = $1;
 -- name: ListChirps :many
 SELECT * FROM chirps
 ORDER BY created_at ASC;
+
+-- name: DeleteChirp :exec
+DELETE FROM chirps
+WHERE id = $1;
+
+-- name: GetUserIDByChirpID :one 
+SELECT * FROM chirps
+WHERE id = $1; 
