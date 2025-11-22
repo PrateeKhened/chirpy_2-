@@ -46,9 +46,10 @@ func (cfg *apiConfig) updatePassEmail(w http.ResponseWriter, r *http.Request) {
 	})
 
 	respondWithJSON(w, 200, User{
-		ID:        retDb.ID,
-		CreatedAt: retDb.CreatedAt,
-		UpdatedAt: retDb.UpdatedAt,
-		Email:     params.Email,
+		ID:          retDb.ID,
+		CreatedAt:   retDb.CreatedAt,
+		UpdatedAt:   retDb.UpdatedAt,
+		Email:       params.Email,
+		IsChirpyRed: retDb.IsChirpyRed,
 	})
 }
