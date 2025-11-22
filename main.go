@@ -52,6 +52,7 @@ func main() {
 	mux.HandleFunc("GET /api/chirps/{chirpID}", apicfg.handlerChirp)
 	mux.HandleFunc("POST /api/login", apicfg.login)
 	mux.HandleFunc("POST /api/refresh", apicfg.refresh)
+	mux.HandleFunc("POST /api/revoke", apicfg.revoke)
 
 	srv := http.Server{
 		Handler: mux,
