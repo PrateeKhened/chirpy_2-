@@ -53,6 +53,7 @@ func main() {
 	mux.HandleFunc("POST /api/login", apicfg.login)
 	mux.HandleFunc("POST /api/refresh", apicfg.refresh)
 	mux.HandleFunc("POST /api/revoke", apicfg.revoke)
+	mux.HandleFunc("PUT /api/users", apicfg.updatePassEmail)
 
 	srv := http.Server{
 		Handler: mux,
