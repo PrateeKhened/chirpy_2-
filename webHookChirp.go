@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/google/uuid"
+	"github.com/prateekkhenedcodes/chirpy_2/internal/auth"
 )
 
 func (cfg *apiConfig) webHookChirp(w http.ResponseWriter, r *http.Request) {
@@ -13,6 +14,17 @@ func (cfg *apiConfig) webHookChirp(w http.ResponseWriter, r *http.Request) {
 		Data  struct {
 			UserID string `json:"user_id"`
 		} `json:"data"`
+	}
+
+	apiKey, err := auth.GetAPIKey(r.Header)
+	if err != nil {
+		respondWithError(w, 401, "could not find the apikey", err)
+		return
+	}
+
+	if apiKey != cfg.polkaKey {
+		respondWithError(w, 401, "varification failed for apikeys", err)
+		return
 	}
 
 	var params parameters

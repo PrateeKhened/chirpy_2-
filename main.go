@@ -17,6 +17,7 @@ type apiConfig struct {
 	dbQ            *database.Queries
 	platform       string
 	jwtSecret      string
+	polkaKey       string
 }
 
 func main() {
@@ -37,6 +38,7 @@ func main() {
 	apicfg.dbQ = database.New(db)
 	apicfg.platform = os.Getenv("PLATFORM")
 	apicfg.jwtSecret = jwtSecret
+	apicfg.polkaKey = os.Getenv("POLKA_KEY")
 
 	mux := http.NewServeMux()
 	fsHandle := apicfg.middlewareMetricsInc(http.StripPrefix("/app", http.FileServer(http.Dir(filepathRoot))))
