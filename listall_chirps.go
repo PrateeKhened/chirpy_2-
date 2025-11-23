@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http"
+	"sort"
 
 	"github.com/google/uuid"
 )
@@ -9,12 +10,9 @@ import (
 func (cfg *apiConfig) handlerChirpsListAll(w http.ResponseWriter, r *http.Request) {
 
 	authorID := r.URL.Query().Get("author_id")
+	sorter := r.URL.Query().Get("sort")
 
-	uuidVal, err := uuid.Parse(authorID)
-	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, "authorID is not valid IG", err)
-		return
-	}
+	uuidVal, _ := uuid.Parse(authorID)
 
 	if authorID != "" {
 		IDChirps, err := cfg.dbQ.GetChirpsByUserID(r.Context(), uuidVal)
@@ -31,6 +29,12 @@ func (cfg *apiConfig) handlerChirpsListAll(w http.ResponseWriter, r *http.Reques
 				UpdatedAt: dbChirp.UpdatedAt,
 				UserID:    dbChirp.UserID,
 				Body:      dbChirp.Body,
+			})
+		}
+
+		if sorter == "desc" {
+			sort.Slice(chirps, func(i int, j int) bool {
+				return chirps[i].CreatedAt.After(chirps[j].CreatedAt)
 			})
 		}
 
@@ -52,6 +56,12 @@ func (cfg *apiConfig) handlerChirpsListAll(w http.ResponseWriter, r *http.Reques
 			UpdatedAt: dbChirp.UpdatedAt,
 			UserID:    dbChirp.UserID,
 			Body:      dbChirp.Body,
+		})
+	}
+
+	if sorter == "desc" {
+		sort.Slice(chirps, func(i int, j int) bool {
+			return chirps[i].CreatedAt.After(chirps[j].CreatedAt)
 		})
 	}
 
