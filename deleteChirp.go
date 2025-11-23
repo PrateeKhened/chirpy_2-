@@ -24,6 +24,10 @@ func (cfg *apiConfig) deleteChirp(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("chirpID")
 
 	uuidVal, err := uuid.Parse(id)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "could not convert the string id to uuid", err)
+		return
+	}
 
 	retUserID, err := cfg.dbQ.GetUserIDByChirpID(r.Context(), uuidVal)
 	if err != nil {
